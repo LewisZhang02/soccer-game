@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starlight Striker — Neon Night Cup</title>
+<meta name="description" content="Starlight Striker: a floodlit five-a-side soccer game with quick matches, a three-round cup and penalty shootouts.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='white'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%231c2733'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="game" width="1280" height="800" aria-label="Starlight Striker soccer game"></canvas>
+
+  <header id="hud-top" class="hidden">
+    <div class="scoreboard">
+      <span id="sb-home" class="sb-team">STARLIGHT</span>
+      <span id="sb-score" class="sb-score">0 – 0</span>
+      <span id="sb-away" class="sb-team">COMETS</span>
+      <span id="sb-clock" class="sb-clock">00:00</span>
+      <span id="sb-half" class="sb-half">1ST</span>
+    </div>
+    <div class="hud-right">
+      <button id="btn-pause" class="chip" type="button">Pause</button>
+      <button id="btn-sound" class="chip" type="button">Sound: On</button>
+      <button id="btn-help" class="chip" type="button">Help</button>
+    </div>
+  </header>
+
+  <div id="hud-bottom" class="hidden">
+    <div class="meter-block">
+      <label>Stamina</label>
+      <div class="meter"><div id="stamina-fill"></div></div>
+    </div>
+    <div id="commentary" aria-live="polite">Welcome to the Neon Night Cup.</div>
+    <div class="meter-block">
+      <label>Shot power</label>
+      <div class="meter power"><div id="power-fill"></div></div>
+    </div>
+  </div>
+
+  <div id="banner" class="hidden"><div id="banner-title">GOAL!</div><div id="banner-sub"></div></div>
+  <div id="toast" class="hidden"></div>
+
+  <section id="screen-title" class="panel">
+    <p class="kicker">Neon Night Cup · 5-a-side</p>
+    <h1>Starlight Striker</h1>
+    <p class="lede">One floodlit pitch, two hungry teams, ninety seconds of glory.
+      Dribble, pass and strike your way through a quick match, a three-round
+      cup run, or a sudden-death penalty shootout.</p>
+    <div class="mode-grid">
+      <button id="btn-quick" class="mode" type="button"><strong>Quick Match</strong><span>One match, your rules</span></button>
+      <button id="btn-cup" class="mode" type="button"><strong>Star Cup</strong><span>Beat 3 teams, lift the trophy</span></button>
+      <button id="btn-pens" class="mode" type="button"><strong>Penalty Shootout</strong><span>Five kicks each, ice in your veins</span></button>
+    </div>
+    <div class="options">
+      <label>Difficulty
+        <select id="opt-difficulty">
+          <option value="rookie">Rookie</option>
+          <option value="pro" selected>Pro</option>
+          <option value="legend">Legend</option>
+        </select>
+      </label>
+      <label>Match length
+        <select id="opt-length">
+          <option value="90">90 seconds</option>
+          <option value="150" selected>2.5 minutes</option>
+          <option value="240">4 minutes</option>
+        </select>
+      </label>
+      <label>Kit colour
+        <select id="opt-kit">
+          <option value="teal" selected>Teal glow</option>
+          <option value="magenta">Magenta</option>
+          <option value="amber">Amber</option>
+          <option value="violet">Violet</option>
+        </select>
+      </label>
+    </div>
+    <p class="controls-line">Move <kbd>WASD</kbd> · Aim <kbd>Mouse</kbd> · Hold &amp; release <kbd>Click</kbd>/<kbd>Space</kbd> to shoot ·
+      <kbd>E</kbd> pass · <kbd>Shift</kbd> sprint · <kbd>F</kbd> tackle · <kbd>Q</kbd> switch · <kbd>P</kbd> pause</p>
+  </section>
+
+  <section id="screen-help" class="panel hidden">
+    <h2>How to play</h2>
+    <ul class="help-list">
+      <li><strong>Move</strong> the ringed player with WASD or arrow keys. The ring jumps to your nearest player when you defend; press Q to switch yourself.</li>
+      <li><strong>Aim</strong> with the mouse. Hold mouse or Space to charge a shot — the power meter fills, release to strike. Full power flies fast but wanders.</li>
+      <li><strong>Pass</strong> with E or right-click: the ball leads the teammate nearest your aim. Sprint with Shift while your stamina lasts.</li>
+      <li><strong>Tackle</strong> with F: a clean poke steals the ball. Slide into legs instead and the referee gives a free kick.</li>
+      <li>Goals, throw-ins, corners, goal kicks and free kicks all restart play. Level at full time? Golden goal decides it.</li>
+      <li>In the shootout: click where you want to place the kick, then pick a side to dive when you keep goal.</li>
+    </ul>
+    <button id="btn-help-close" class="primary" type="button">Back to the pitch</button>
+  </section>
+
+  <section id="screen-pause" class="panel hidden">
+    <h2>Paused</h2>
+    <p id="pause-score" class="lede">Starlight 0 – 0 Comets</p>
+    <div class="row">
+      <button id="btn-resume" class="primary" type="button">Resume</button>
+      <button id="btn-restart" type="button">Restart match</button>
+      <button id="btn-quit" type="button">Quit to title</button>
+    </div>
+  </section>
+
+  <section id="screen-end" class="panel hidden">
+    <p id="end-kicker" class="kicker">Full time</p>
+    <h2 id="end-title">Starlight win 2 – 1</h2>
+    <div id="end-stats" class="stats"></div>
+    <div class="row">
+      <button id="btn-again" class="primary" type="button">Play again</button>
+      <button id="btn-next" class="hidden" type="button">Next cup round</button>
+      <button id="btn-title" type="button">Title screen</button>
+    </div>
+  </section>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
