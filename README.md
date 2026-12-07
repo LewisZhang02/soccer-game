@@ -34,25 +34,37 @@ charge your shots and beat diving keepers, or settle it from the spot.
   nearest your aim, and forwards curve runs in behind for you.
   Hold **Shift** while passing to thread a through pass into the
   runner's path; goals credit the assist in the celebration banner.
+- **Skill move** with **R**: spin past a tight marker — tackles
+  slide off while the teal ring spins, at a stamina cost. Release
+  shots in the teal **perfect zone** of the power meter and the
+  strike flies true and hard, with a dotted flight preview while
+  you aim.
 - **Sprint** with **Shift** while stamina lasts. **Tackle** with
   **F** — a clean poke steals the ball, a late slide gives away a
   free kick. **P** pauses, **H** shows help, **M** mutes.
-- The match has a live scoreboard and a 90-minute clock scaled to
+- The match has a live scoreboard, a momentum meter that swings
+  with shots and saves, and a 90-minute clock scaled to
   your chosen length, kick-offs after goals, throw-ins, corners,
   goal kicks, free kicks, saves, woodwork and a golden-goal decider
   when the scores are level at full time. Full-time stats cover
-  shots, on-target efforts, possession, saves, tackles, scorers
-  and the player of the match.
+  shots, on-target efforts, expected goals (xG from range and
+  angle), possession, saves, tackles, scorers, the player of the
+  match, and a shot map plotting every effort where it was struck.
 
 ## The simulation
 
 Both teams run a sliding formation shape: the nearest two opponents
 press the carrier on higher difficulties, teammates spread into
 support lanes, and keepers track the ball, step out, dive and punch
-or catch. Difficulty changes opponent speed, reaction time, pressing
-numbers, shot error and keeper skill. Sound is synthesized live with
-WebAudio — whistle, kicks, crowd swells, the post's clang and the
-goal horn — so there are no audio files.
+or catch. Carriers under pressure spin away with skill moves,
+thread through passes to runners beyond the ball, and pull cutbacks
+back from the byline; pressers jockey instead of lunging at a
+carrier mid skill-move. Difficulty changes opponent speed, reaction
+time, pressing numbers, shot error and keeper skill. The stadium is
+a tiered bowl with waving flags, floodlight beams, corner flags and
+penalty arcs. Sound is synthesized live with WebAudio — whistle,
+kicks, crowd swells, skill whooshes, perfect-strike chimes, the
+post's clang and the goal horn — so there are no audio files.
 
 ## Run it
 
