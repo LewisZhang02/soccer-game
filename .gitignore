@@ -1,0 +1,9 @@
+out/
+out-*/
+bundle*.tar.gz
+usage*.json
+claim.txt
+submit-out.txt
+.shots-tmp/
+node_modules/
+tools-shots/
