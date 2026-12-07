@@ -37,15 +37,23 @@ canvas#game { display: block; width: 100%; height: auto; background: #0a2e1c;
 .meter-block { background: var(--panel); border: 1px solid var(--panel-edge);
   border-radius: 10px; padding: 6px 10px; width: 190px; }
 .meter-block label { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-.meter { height: 9px; background: rgba(255,255,255,.12); border-radius: 99px; overflow: hidden; margin-top: 4px; }
+.meter { height: 9px; background: rgba(255,255,255,.12); border-radius: 99px; overflow: hidden; margin-top: 4px; position: relative; }
 .meter > div { height: 100%; width: 100%; background: linear-gradient(90deg, #27d17c, var(--accent)); transition: width .12s linear; }
 .meter.power > div { width: 0%; background: linear-gradient(90deg, var(--accent-2), var(--danger)); }
+.perfect-zone { position: absolute; top: 0; bottom: 0; left: 72%; width: 18%;
+  background: rgba(46,230,200,.55); border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); }
+.momentum-label { display: block; margin-top: 7px; }
+.meter.momentum > div { width: 50%; background: linear-gradient(90deg, #2f7fe0, var(--accent)); }
+.momentum-mid { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: rgba(255,255,255,.8); }
+.skill-label { display: block; margin-top: 7px; text-transform: none; letter-spacing: .02em; }
+#skill-state { color: var(--accent); font-weight: 800; }
+#skill-state.cooling { color: var(--muted); }
 #commentary { flex: 1; text-align: center; background: var(--panel); border: 1px solid var(--panel-edge);
   border-radius: 10px; padding: 9px 12px; font-size: 14px; min-height: 38px; }
 
 #banner { position: absolute; inset: 0; display: flex; flex-direction: column;
   align-items: center; justify-content: center; pointer-events: none; text-align: center; }
-#banner-title { font-size: 92px; font-weight: 900; letter-spacing: .04em; color: #fff;
+#banner-title { font-size: 76px; font-weight: 900; letter-spacing: .04em; color: #fff;
   text-shadow: 0 0 34px rgba(46,230,200,.85), 0 8px 0 rgba(0,0,0,.25); animation: pop .35s ease-out; }
 #banner-sub { font-size: 22px; font-weight: 700; color: #ffe9a8; text-shadow: 0 2px 10px rgba(0,0,0,.6); }
 @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -85,6 +93,20 @@ button.primary { background: linear-gradient(90deg, #1fc79b, var(--accent)); col
 .stat { background: rgba(255,255,255,.06); border: 1px solid var(--panel-edge); border-radius: 12px; padding: 10px; text-align: center; }
 .stat b { display: block; font-size: 22px; }
 .stat span { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+#shotmap-wrap { margin-top: 12px; }
+.shotmap-title { margin: 0 0 6px; font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+#shotmap { position: relative; height: 150px; border: 2px solid rgba(255,255,255,.55); border-radius: 8px;
+  background: repeating-linear-gradient(90deg, #1d7a3f 0 46px, #228a48 46px 92px); overflow: hidden; }
+#shotmap::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.55); }
+#shotmap::after { content: ""; position: absolute; left: 50%; top: 50%; width: 64px; height: 64px;
+  border: 2px solid rgba(255,255,255,.55); border-radius: 50%; transform: translate(-50%, -50%); }
+.shot-dot { position: absolute; border-radius: 50%; transform: translate(-50%, -50%);
+  border: 2px solid rgba(255,255,255,.9); z-index: 1; }
+.shot-dot.home { background: var(--accent); }
+.shot-dot.away { background: #2f7fe0; }
+.shot-dot.goal { background: #ffd166; box-shadow: 0 0 12px rgba(255,209,102,.9); }
+.shot-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: rgba(255,255,255,.85); font-size: 13px; z-index: 1; }
 button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .panel { max-height: 92%; overflow-y: auto; }
 .mode:active, .chip:active { transform: translateY(1px); }

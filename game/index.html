@@ -33,11 +33,14 @@
     <div class="meter-block">
       <label>Stamina</label>
       <div class="meter"><div id="stamina-fill"></div></div>
+      <label class="momentum-label">Momentum</label>
+      <div class="meter momentum"><div id="momentum-fill"></div><span class="momentum-mid"></span></div>
     </div>
     <div id="commentary" aria-live="polite">Welcome to the Neon Night Cup.</div>
     <div class="meter-block">
       <label>Shot power</label>
-      <div class="meter power"><div id="power-fill"></div></div>
+      <div class="meter power"><div id="power-fill"></div><span class="perfect-zone"></span></div>
+      <label class="skill-label">Skill <kbd>R</kbd> <span id="skill-state">ready</span></label>
     </div>
   </div>
 
@@ -79,8 +82,8 @@
         </select>
       </label>
     </div>
-    <p class="controls-line">Move <kbd>WASD</kbd> · Aim <kbd>Mouse</kbd> · Hold &amp; release <kbd>Click</kbd>/<kbd>Space</kbd> to shoot ·
-      <kbd>E</kbd> pass · <kbd>Shift</kbd> sprint · <kbd>F</kbd> tackle · <kbd>Q</kbd> switch · <kbd>P</kbd> pause</p>
+    <p class="controls-line">Move <kbd>WASD</kbd> · Aim <kbd>Mouse</kbd> · Hold &amp; release <kbd>Click</kbd>/<kbd>Space</kbd> to shoot (release in the teal perfect zone!) ·
+      <kbd>E</kbd> pass · <kbd>Shift</kbd> sprint / through pass · <kbd>R</kbd> skill move · <kbd>F</kbd> tackle · <kbd>Q</kbd> switch · <kbd>P</kbd> pause</p>
   </section>
 
   <section id="screen-help" class="panel hidden">
@@ -89,7 +92,8 @@
       <li><strong>Move</strong> the ringed player with WASD or arrow keys. The ring jumps to your nearest player when you defend; press Q to switch yourself.</li>
       <li><strong>Aim</strong> with the mouse. Hold mouse or Space to charge a shot — the power meter fills, release to strike. Full power flies fast but wanders.</li>
       <li><strong>Pass</strong> with E or right-click: the ball leads the teammate nearest your aim. Hold Shift while passing to thread a through pass into their run. Sprint with Shift while your stamina lasts.</li>
-      <li><strong>Tackle</strong> with F: a clean poke steals the ball. Slide into legs instead and the referee gives a free kick.</li>
+      <li><strong>Skill move</strong> with R: spin past a tight marker — tackles slide off while the teal ring spins. It costs stamina and needs a short recharge. Release shots in the teal <strong>perfect zone</strong> of the power meter for a strike that flies true.</li>
+      <li><strong>Tackle</strong> with F: a clean poke steals the ball. Slide into legs instead and the referee gives a free kick. Watch the momentum meter: shots and saves swing it your way.</li>
       <li>Goals, throw-ins, corners, goal kicks and free kicks all restart play. Level at full time? Golden goal decides it.</li>
       <li>In the shootout: click where you want to place the kick, then pick a side to dive when you keep goal.</li>
     </ul>
@@ -110,6 +114,10 @@
     <p id="end-kicker" class="kicker">Full time</p>
     <h2 id="end-title">Starlight win 2 – 1</h2>
     <div id="end-stats" class="stats"></div>
+    <div id="shotmap-wrap">
+      <p class="shotmap-title">Shot map — dot size is chance quality (xG), gold is a goal</p>
+      <div id="shotmap"></div>
+    </div>
     <div class="row">
       <button id="btn-again" class="primary" type="button">Play again</button>
       <button id="btn-next" class="hidden" type="button">Next cup round</button>
