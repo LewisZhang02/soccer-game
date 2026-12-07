@@ -162,8 +162,25 @@ export class Renderer {
     ctx.beginPath();
     ctx.arc(sx(WORLD.w / 2), sy(WORLD.h / 2), 74, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.arc(sx(WORLD.w / 2), sy(WORLD.h / 2), 4, 0, Math.PI * 2); ctx.fill();
+    // The Starlight star at the centre spot.
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+      const r = i % 2 === 0 ? 13 : 5.5;
+      const px = sx(WORLD.w / 2) + Math.cos(a) * r;
+      const py = sy(WORLD.h / 2) + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    // Grass speckle so the surface reads as turf, not flat colour.
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    for (let i = 0; i < 260; i++) {
+      const gx = PITCH.x + ((i * 173) % PITCH.w);
+      const gy = PITCH.y + ((i * 291) % PITCH.h);
+      ctx.fillRect(gx, gy, 5, 1.6);
+    }
     // Boxes
     for (const side of [0, 1]) {
       const gx = side === 0 ? PITCH.x : PITCH.x + PITCH.w;
@@ -326,7 +343,19 @@ export class Renderer {
     ctx.beginPath(); ctx.arc(lean * 0.5, -18, 6.2, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = p.hair;
     ctx.beginPath(); ctx.arc(lean * 0.5, -20.5, 6, Math.PI, Math.PI * 2); ctx.fill();
+    // Keeper gloves
+    if (p.role === 'GK') {
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath(); ctx.arc(-11, -2 + swing * 0.5, 3.4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(11, -2 - swing * 0.5, 3.4, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.restore();
+
+    // Facing wedge: a small nose of light in the run direction.
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.beginPath();
+    ctx.arc(x + Math.cos(p.face) * 15, y + 6 + Math.sin(p.face) * 7, 2.2, 0, Math.PI * 2);
+    ctx.fill();
 
     // Name tag for the ball carrier
     if (match.ball.owner === p && opts.showNames !== false) {

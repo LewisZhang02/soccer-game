@@ -110,6 +110,10 @@ export class Match {
 
   // ---- actions -----------------------------------------------------------
   giveBall(p) {
+    // An opponent's touch wipes the assist chain; a teammate's keeps it.
+    if (this.ball.lastPasser && this.ball.lastPasser.team !== p.team) this.ball.lastPasser = null;
+    if (this.ball.lastPasser === p) this.ball.lastPasser = null;
+    this.ball.shotDist = 0;
     this.ball.owner = p;
     this.ball.lastTouch = p;
     this.ball.vx = 0; this.ball.vy = 0; this.ball.lift = 0;
@@ -138,15 +142,17 @@ export class Match {
     this.emit('shot', { player: p, power });
   }
 
-  pass(p, target) {
-    const lead = 0.32;
-    const tx = target.x + target.vx * lead;
+  pass(p, target, through = false) {
+    // A through pass is weighted into the space ahead of the runner.
+    const lead = through ? 0.6 : 0.32;
+    const tx = target.x + target.vx * lead + (through ? target.dir * 46 : 0);
     const ty = target.y + target.vy * lead;
     const angle = Math.atan2(ty - p.y, tx - p.x);
     const d = Math.hypot(tx - p.x, ty - p.y);
-    this.kick(p, angle, clamp(d / 620, 0.18, 0.72));
+    this.kick(p, angle, clamp(d / 620, 0.18, 0.78));
     this.ball.intended = target;
-    this.emit('pass', { player: p, target });
+    this.ball.lastPasser = p;
+    this.emit('pass', { player: p, target, through });
   }
 
   tackle(p) {
@@ -328,6 +334,10 @@ export class Match {
       const left = b.x < 0;
       const defending = left ? 0 : 1; // team defending that goal
       const attacking = 1 - defending;
+      if (b.shotDist > 0 && b.lastTouch && b.lastTouch.team === attacking) {
+        this.emit('wide', { player: b.lastTouch });
+        b.shotDist = 0;
+      }
       if (b.lastTouch && b.lastTouch.team === attacking) {
         const gk = this.keeper(defending);
         return this.setupRestart('goalkick', defending, gk.x + gk.dir * 40, WORLD.h / 2);
@@ -409,14 +419,29 @@ export class Match {
     this.stats[team].onTarget += 1;
     const scorer = this.ball.lastTouch;
     if (scorer && scorer.team === team) scorer.goals += 1;
+    const assist = this.ball.lastPasser && this.ball.lastPasser.team === team && this.ball.lastPasser !== scorer
+      ? this.ball.lastPasser : null;
+    if (assist) assist.assists = (assist.assists || 0) + 1;
     this.lastScorerTeam = team;
     this.lastScorer = scorer;
+    this.lastAssist = assist;
     this.phase = 'goal';
     this.phaseT = 0;
     this.netBulge = { side: team === 0 ? 1 : -1, t: 1 };
     this.ball.owner = null;
+    this.ball.shotDist = 0;
     this.ball.vx *= 0.2; this.ball.vy *= 0.2;
-    this.emit('goal', { team, scorer });
+    this.emit('goal', { team, scorer, assist });
+  }
+
+  playerOfMatch() {
+    // Goals weigh most, then assists, then defensive work.
+    let best = null, bestScore = -1;
+    for (const p of this.players) {
+      const s = p.goals * 3 + (p.assists || 0) * 2 + (p.role === 'GK' ? this.stats[p.team].saves * 0.4 : 0);
+      if (s > bestScore) { bestScore = s; best = p; }
+    }
+    return best;
   }
 
   clockText() {

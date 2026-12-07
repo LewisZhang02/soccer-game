@@ -90,6 +90,8 @@ function startMatch({ away, difficultyKey, lengthSec, cup = false }) {
   els.hudBottom.classList.remove('hidden');
   els.sbHome.textContent = 'STARLIGHT';
   els.sbAway.textContent = away.short;
+  $('chip-home').style.background = game.match.teams[0].kit.shirt;
+  $('chip-away').style.background = game.match.teams[1].kit.shirt;
   els.sbHalf.textContent = cup ? `CUP R${game.cupRound + 1}` : difficulty.label.toUpperCase();
   say(pick(COMMENTARY.kickoff, rng));
   audio.ensure();
@@ -259,7 +261,8 @@ function controlActive(dt) {
     if (input.passQueued) {
       const mates = m.homePlayers().filter((q) => q !== p && q.role !== 'GK');
       const best = mates.sort((a, b) => passScore(p, b, aimAngle) - passScore(p, a, aimAngle))[0];
-      if (best) m.pass(p, best);
+      // Holding Shift threads a through pass into the runner's path.
+      if (best) m.pass(p, best, input.sprint);
     }
   } else {
     game.charge = 0;
@@ -301,6 +304,10 @@ function handleEvents() {
   const m = game.match;
   for (const ev of m.events.splice(0)) {
     if (ev.type === 'kick') audio.kick(ev.power);
+    if (ev.type === 'shot' && ev.power > 0.68) {
+      renderer.burst(sx(m.ball.x), sy(m.ball.y), ['#ffffff', '#ffd166'], 12, 130);
+    }
+    if (ev.type === 'wide') { audio.nearMiss(); say(pick(COMMENTARY.nearMiss, rng)); }
     if (ev.type === 'post') { audio.post(); audio.nearMiss(); say(pick(COMMENTARY.post, rng)); renderer.shake = 3; }
     if (ev.type === 'tackle') { audio.tackle(); say(pick(COMMENTARY.tackle, rng)); }
     if (ev.type === 'save') {
@@ -315,7 +322,8 @@ function handleEvents() {
     if (ev.type === 'goldenGoal') { showBanner('GOLDEN GOAL', 'Next goal wins it!', 2.2); audio.whistle(false); }
     if (ev.type === 'goal') {
       const scorer = ev.scorer;
-      const sub = scorer ? `#${scorer.num} ${scorer.name} scores for ${m.teams[ev.team].name}!` : '';
+      let sub = scorer ? `#${scorer.num} ${scorer.name} scores for ${m.teams[ev.team].name}!` : '';
+      if (ev.assist) sub += ` Assist: ${ev.assist.name}.`;
       showBanner(ev.team === 0 ? 'GOAL!' : 'GOAL', sub, 2.6);
       say(pick(COMMENTARY.goal, rng));
       audio.goal();
@@ -339,6 +347,7 @@ function endMatch() {
     : a === b ? `Honours even, ${a} – ${b}` : `${m.teams[1].name} win ${b} – ${a}`;
   const scorers = m.players.filter((p) => p.goals > 0)
     .map((p) => `${p.name} ×${p.goals}`).join(' · ');
+  const potm = m.playerOfMatch();
   els.endStats.innerHTML = [
     stat(`${a} – ${b}`, 'Score'),
     stat(`${m.stats[0].shots} / ${m.stats[1].shots}`, 'Shots'),
@@ -347,7 +356,7 @@ function endMatch() {
     stat(m.stats[0].saves + m.stats[1].saves, 'Saves'),
     stat(m.stats[0].tackles, 'Your tackles'),
     stat(scorers || '—', 'Scorers'),
-    stat(won && game.cupActive && game.cupRound === 2 ? '🏆' : won ? '★' : '—', won && game.cupActive && game.cupRound === 2 ? 'Champions!' : 'Star rating'),
+    stat(potm ? potm.name : '—', 'Player of the match'),
   ].join('');
   const next = $('btn-next');
   if (game.cupActive && won && game.cupRound < 2) {
@@ -455,6 +464,28 @@ function stageShot(name) {
     renderer.burst(VIEW.w / 2, 300, ['#2ee6c8', '#ffb340', '#ffffff'], 70, 320);
     return;
   }
+  if (name === 'pens') {
+    // Shootout close-up: the keeper at full stretch, ball arrowing
+    // toward the top corner, aim reticle still glowing.
+    game.mode = 'shootout';
+    game.match = null;
+    game.shootout = {
+      round: 3, turn: 'flight', score: [2, 2], taken: [3, 3],
+      keeperX: 0.82, diving: true, ballX: 0.72, ballY: 268, ballR: 10,
+      target: { x: 0.8, y: 0.18 }, dive: 0.85, t: 0.4,
+      message: 'Top corner — the keeper is beaten!',
+      keeperKit: '#2f7fe0', history: [true, true, false, true, true, false],
+    };
+    game.shotFreeze = true;
+    els.sbHome.textContent = 'STARLIGHT';
+    els.sbAway.textContent = 'ROVERS';
+    els.sbHalf.textContent = 'PENS';
+    els.sbScore.textContent = '2 – 2';
+    els.sbClock.textContent = 'KICK 7/10';
+    say('Top corner! The keeper guessed right but cannot reach it!');
+    renderer.burst(VIEW.w / 2 + 230, 240, ['#2ee6c8', '#ffb340', '#ffffff'], 60, 300);
+    return;
+  }
   if (name === 'end') {
     m.phase = 'fulltime';
     m.clock = 150;
@@ -531,7 +562,9 @@ function frame(now) {
   // Draw
   if (game.mode === 'shootout' && game.shootout) {
     const s = game.shootout;
-    const aim = s.turn === 'shoot' ? { x: input.mouse.x, y: input.mouse.y } : null;
+    const aim = game.shotFreeze
+      ? { x: SHOOTOUT.goalX + SHOOTOUT.goalW * 0.9, y: SHOOTOUT.goalY + 34 }
+      : s.turn === 'shoot' ? { x: input.mouse.x, y: input.mouse.y } : null;
     renderer.drawShootout({ ...s, aim }, game.time);
   } else if (game.match) {
     const aim = game.shotAim || (game.match.ball.owner && game.match.ball.owner.id === game.match.activeId
