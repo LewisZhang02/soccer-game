@@ -3,7 +3,7 @@
 // hands plain state to the renderer. AI lives in ai.js and only writes
 // intentions (target points, actions) that this file executes.
 
-import { WORLD, GOAL, PLAYER_R, BALL_R, FORMATION, ROSTER_HOME, KITS, SKIN, HAIR } from './config.js';
+import { WORLD, GOAL, PLAYER_R, BALL_R, FORMATION, ROSTER_HOME, KITS, SKIN, HAIR, SKILL, MOMENTUM } from './config.js';
 
 let nextId = 1;
 
@@ -22,8 +22,9 @@ export function makePlayer(team, spec, dir, rng) {
     hair: HAIR[Math.floor(rng() * HAIR.length)],
     runPhase: rng() * Math.PI * 2,
     kickCd: 0, tackleCd: 0, stun: 0,
+    skillCd: 0, skillT: 0, skillSpin: 0,
     intent: { x: 0, y: 0, sprint: false },
-    goals: 0,
+    goals: 0, assists: 0,
   };
 }
 
@@ -48,6 +49,9 @@ export class Match {
     this.kickoffTeam = 0;
     this.activeId = null;
     this.stats = [freshStats(), freshStats()];
+    this.shotLog = []; // every shot: { team, x, y, xg, onTarget, goal }
+    this.xg = [0, 0];
+    this.momentum = 0; // -1 (away on top) .. +1 (home on top)
     this.possessionT = [0, 0];
     this.events = [];
     this.charge = 0;
@@ -134,12 +138,54 @@ export class Match {
     this.emit('kick', { power, player: p });
   }
 
-  shoot(p, angle, power) {
+  // Expected-goals estimate from range and angle to the goal mouth:
+  // a tap-in in front of goal is near 0.8, a hopeful effort from
+  // halfway with a tight angle is near 0.02. Pure geometry, no magic.
+  shotXg(p) {
+    const gx = p.team === 0 ? WORLD.w : 0;
+    const d = Math.hypot(gx - p.x, WORLD.h / 2 - p.y);
+    const a1 = Math.atan2(WORLD.h / 2 - GOAL.half - p.y, gx - p.x);
+    const a2 = Math.atan2(WORLD.h / 2 + GOAL.half - p.y, gx - p.x);
+    const angle = Math.abs(angleDiff(a1, a2));
+    const byRange = clamp(1.15 - d / 520, 0.02, 0.9);
+    const byAngle = clamp(angle / 0.9, 0.15, 1);
+    return clamp(byRange * byAngle, 0.01, 0.92);
+  }
+
+  shoot(p, angle, power, perfect = false) {
     this.stats[p.team].shots += 1;
+    const xg = this.shotXg(p);
+    this.xg[p.team] += xg;
+    const entry = { team: p.team, x: p.x, y: p.y, xg, onTarget: false, goal: false, perfect };
+    this.shotLog.push(entry);
+    this.ball.shotEntry = entry;
+    this.swingMomentum(p.team, MOMENTUM.shot);
     this.kick(p, angle, power, power > 0.55 ? (power - 0.55) * 1.6 : 0);
     // Remember the range: keepers get more reaction time on long shots.
     this.ball.shotDist = Math.hypot((p.team === 0 ? WORLD.w : 0) - p.x, WORLD.h / 2 - p.y);
-    this.emit('shot', { player: p, power });
+    this.emit('shot', { player: p, power, perfect, xg });
+  }
+
+  swingMomentum(team, amount) {
+    this.momentum = clamp(this.momentum + (team === 0 ? amount : -amount), -1, 1);
+  }
+
+  // Skill move: a spin-dash past the nearest marker. For a short
+  // window tackles slide off; the dash itself carries the carrier
+  // a body-length forward so the move beats a man, not just decorates.
+  skillMove(p, angle) {
+    if (p.skillCd > 0 || this.ball.owner !== p || this.phase !== 'play') return false;
+    p.skillCd = SKILL.cooldown;
+    p.skillT = SKILL.window;
+    p.skillSpin = 0;
+    p.x = clamp(p.x + Math.cos(angle) * SKILL.dash * 0.55, PLAYER_R, WORLD.w - PLAYER_R);
+    p.y = clamp(p.y + Math.sin(angle) * SKILL.dash * 0.55, PLAYER_R, WORLD.h - PLAYER_R);
+    p.face = angle;
+    p.vx = Math.cos(angle) * 320;
+    p.vy = Math.sin(angle) * 320;
+    this.placeDribble(p);
+    this.emit('skill', { player: p });
+    return true;
   }
 
   pass(p, target, through = false) {
@@ -165,6 +211,13 @@ export class Match {
     const owner = this.ball.owner;
     this.emit('tackleTry', { player: p });
     if (!owner || owner.team === p.team) return;
+    // A carrier mid skill-move shrugs the tackle off: the lunging
+    // defender stumbles past and needs a beat to recover.
+    if (owner.skillT > 0) {
+      p.stun = 0.42;
+      this.emit('skillBeat', { player: owner, defender: p });
+      return;
+    }
     const d = dist(p, owner);
     if (d > PLAYER_R * 2.6) { p.stun = 0.28; return; } // lunged at air
     const facing = Math.abs(angleDiff(p.face, Math.atan2(owner.y - p.y, owner.x - p.x)));
@@ -243,11 +296,15 @@ export class Match {
     }
     if (this.phase === 'fulltime') return;
 
+    // Momentum always drifts back toward even.
+    this.momentum -= this.momentum * MOMENTUM.decay * dt * 4;
     const frozen = this.phase !== 'play';
     for (const p of this.players) {
       p.kickCd = Math.max(0, p.kickCd - dt);
       p.tackleCd = Math.max(0, p.tackleCd - dt);
       p.stun = Math.max(0, p.stun - dt);
+      p.skillCd = Math.max(0, (p.skillCd || 0) - dt);
+      if (p.skillT > 0) { p.skillT = Math.max(0, p.skillT - dt); p.skillSpin += dt * 14; }
       if (frozen || p.stun > 0) { p.vx *= 0.8; p.vy *= 0.8; continue; }
       const dx = p.intent.x - p.x;
       const dy = p.intent.y - p.y;
@@ -290,7 +347,7 @@ export class Match {
   updateBall(dt, frozen) {
     const b = this.ball;
     b.trail.push({ x: b.x, y: b.y, lift: b.lift });
-    if (b.trail.length > 14) b.trail.shift();
+    if (b.trail.length > 22) b.trail.shift();
     if (frozen) {
       if (b.owner) this.placeDribble(b.owner);
       return;
@@ -358,6 +415,9 @@ export class Match {
           if (this.rng() < this.gkSaveChance(p, speed)) {
             this.stats[1 - p.team].onTarget += 1;
             this.stats[p.team].saves += 1;
+            if (this.ball.shotEntry) this.ball.shotEntry.onTarget = true;
+            this.swingMomentum(p.team, MOMENTUM.save);
+            this.swingMomentum(1 - p.team, MOMENTUM.onTarget * 0.5);
             if (speed > 520 && this.rng() < 0.6) {
               // Punch it away.
               const away = Math.atan2(b.y - p.y, b.x - p.x) + (this.rng() - 0.5) * 1.2;
@@ -417,6 +477,11 @@ export class Match {
   goal(team) {
     this.teams[team].score += 1;
     this.stats[team].onTarget += 1;
+    if (this.ball.shotEntry && this.ball.shotEntry.team === team) {
+      this.ball.shotEntry.onTarget = true;
+      this.ball.shotEntry.goal = true;
+    }
+    this.swingMomentum(team, MOMENTUM.goal);
     const scorer = this.ball.lastTouch;
     if (scorer && scorer.team === team) scorer.goals += 1;
     const assist = this.ball.lastPasser && this.ball.lastPasser.team === team && this.ball.lastPasser !== scorer

@@ -13,10 +13,11 @@ export class Input {
     this.passQueued = false;
     this.tackleQueued = false;
     this.switchQueued = false;
+    this.skillQueued = false;
 
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
-      if (e.repeat && (k === 'e' || k === 'f' || k === 'q')) return; // taps, not holds
+      if (e.repeat && (k === 'e' || k === 'f' || k === 'q' || k === 'r')) return; // taps, not holds
       if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
       if (!this.keys.has(k)) this.pressed.add(k);
       this.keys.add(k);
@@ -24,6 +25,7 @@ export class Input {
       if (k === 'e') this.passQueued = true;
       if (k === 'f' || k === 'j') this.tackleQueued = true;
       if (k === 'q') this.switchQueued = true;
+      if (k === 'r' || k === 'k') this.skillQueued = true;
     });
     window.addEventListener('keyup', (e) => {
       const k = e.key.toLowerCase();
@@ -83,5 +85,6 @@ export class Input {
     this.passQueued = false;
     this.tackleQueued = false;
     this.switchQueued = false;
+    this.skillQueued = false;
   }
 }

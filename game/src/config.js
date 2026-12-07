@@ -17,15 +17,26 @@ export const wx = (px) => ((px - PITCH.x) / PITCH.w) * WORLD.w;
 export const wy = (py) => ((py - PITCH.y) / PITCH.h) * WORLD.h;
 
 export const KITS = {
-  teal:    { shirt: '#17c3a5', trim: '#eafffa', shorts: '#0b3b4d', name: 'Teal glow' },
-  magenta: { shirt: '#e04fa0', trim: '#ffeef7', shorts: '#3d1030', name: 'Magenta' },
-  amber:   { shirt: '#f2a81d', trim: '#fff6e0', shorts: '#4d2c05', name: 'Amber' },
-  violet:  { shirt: '#7c5cff', trim: '#f1edff', shorts: '#24104d', name: 'Violet' },
-  crimson: { shirt: '#d63b4a', trim: '#ffe9ea', shorts: '#3d0d14', name: 'Crimson' },
-  azure:   { shirt: '#2f7fe0', trim: '#eaf4ff', shorts: '#0c2c52', name: 'Azure' },
-  gold:    { shirt: '#e8c33a', trim: '#26221a', shorts: '#26221a', name: 'Gold' },
-  keeper:  { shirt: '#f5f0e1', trim: '#222', shorts: '#222', name: 'Keeper' },
+  teal:    { shirt: '#17c3a5', trim: '#eafffa', shorts: '#0b3b4d', stripe: '#0e7d68', socks: '#17c3a5', name: 'Teal glow' },
+  magenta: { shirt: '#e04fa0', trim: '#ffeef7', shorts: '#3d1030', stripe: '#8f2a66', socks: '#e04fa0', name: 'Magenta' },
+  amber:   { shirt: '#f2a81d', trim: '#fff6e0', shorts: '#4d2c05', stripe: '#9a6308', socks: '#f2a81d', name: 'Amber' },
+  violet:  { shirt: '#7c5cff', trim: '#f1edff', shorts: '#24104d', stripe: '#4a2fb8', socks: '#7c5cff', name: 'Violet' },
+  crimson: { shirt: '#d63b4a', trim: '#ffe9ea', shorts: '#3d0d14', stripe: '#7d1622', socks: '#d63b4a', name: 'Crimson' },
+  azure:   { shirt: '#2f7fe0', trim: '#eaf4ff', shorts: '#0c2c52', stripe: '#174a8f', socks: '#2f7fe0', name: 'Azure' },
+  gold:    { shirt: '#e8c33a', trim: '#26221a', shorts: '#26221a', stripe: '#8a6d14', socks: '#e8c33a', name: 'Gold' },
+  keeper:  { shirt: '#f5f0e1', trim: '#222', shorts: '#222', stripe: '#b8a86a', socks: '#222', name: 'Keeper' },
 };
+
+// Skill-move and perfect-strike tuning, shared by input, world and HUD.
+// A skill move is a short spin-dash that shrugs off one tackle; the
+// perfect zone is the slice of the power meter where a released shot
+// flies true and hard instead of wandering.
+export const SKILL = { cooldown: 2.6, window: 0.55, dash: 118, staminaCost: 0.22 };
+export const PERFECT = { lo: 0.72, hi: 0.9, spreadScale: 0.3, powerBonus: 0.08 };
+
+// Momentum: recent shots, saves and final-third entries push a swing
+// meter that decays back to even, so a team on top looks on top.
+export const MOMENTUM = { shot: 0.32, onTarget: 0.22, goal: 1.0, save: 0.18, decay: 0.05 };
 
 export const SKIN = ['#f2c79b', '#e0a878', '#c68642', '#8d5524', '#6b3f22', '#f7d7b5'];
 export const HAIR = ['#20160f', '#3a2412', '#6b4423', '#b58a4a', '#d9d9d9', '#151515'];
@@ -85,6 +96,10 @@ export const COMMENTARY = {
   foul: ['The referee blows — that one was late.', 'Free kick. The wall shuffles into place.'],
   nearMiss: ['Ooh! Inches wide — the crowd holds its breath!', 'So close! It whistles past the post!'],
   fulltime: ['The final whistle echoes around the stadium!', 'Full time under the lights!'],
+  skill: ['A roulette spin — the marker is left grasping at air!', 'Silky! He rolls it past the challenge!',
+    'Nutmeg! The crowd loves that one!', 'A drag-back and gone — pure street football!'],
+  perfect: ['Struck perfectly — that one is arrowing in!', 'Sweet spot! No wander on that strike at all!'],
+  cutback: ['Pulled back to the penalty spot — danger!', 'The cutback finds a runner in acres of space!'],
 };
 
 // Penalty shootout geometry, shared by the scene renderer and logic.

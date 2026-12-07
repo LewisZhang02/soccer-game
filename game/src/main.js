@@ -3,7 +3,7 @@
 // match events into sound, banners and commentary, and stages the
 // deterministic scenes used for the submission screenshots.
 
-import { VIEW, WORLD, CUP_TEAMS, DIFFICULTY, COMMENTARY, SHOOTOUT, pick, makeRng, wx, wy, sx, sy } from './config.js';
+import { VIEW, WORLD, CUP_TEAMS, DIFFICULTY, COMMENTARY, SHOOTOUT, PERFECT, SKILL, pick, makeRng, wx, wy, sx, sy } from './config.js';
 import { Match, clamp, dist } from './world.js';
 import { Brain } from './ai.js';
 import { Renderer } from './render.js';
@@ -22,6 +22,7 @@ const els = {
   sbHome: $('sb-home'), sbAway: $('sb-away'), sbScore: $('sb-score'),
   sbClock: $('sb-clock'), sbHalf: $('sb-half'),
   stamina: $('stamina-fill'), power: $('power-fill'), commentary: $('commentary'),
+  momentum: $('momentum-fill'), skillState: $('skill-state'), shotmap: $('shotmap'),
   banner: $('banner'), bannerTitle: $('banner-title'), bannerSub: $('banner-sub'),
   toast: $('toast'),
   title: $('screen-title'), help: $('screen-help'), pause: $('screen-pause'), end: $('screen-end'),
@@ -220,6 +221,7 @@ function endShootout() {
     stat(s.taken[0], 'Kicks taken'), stat(won ? 'ICE' : '—', won ? 'Nerves of' : 'So close'),
   ].join('');
   $('btn-next').classList.add('hidden');
+  if (els.shotmap) els.shotmap.innerHTML = '<div class="shot-empty">Shootout — every kick from the spot</div>';
   els.end.classList.remove('hidden');
   if (won) { audio.goal(); renderer.burst(VIEW.w / 2, 260, ['#2ee6c8', '#ffb340', '#ff5d7a', '#ffffff'], 90, 380); }
   game.mode = 'title';
@@ -248,14 +250,36 @@ function controlActive(dt) {
   if (m.phase !== 'play') { game.charge = 0; return; }
 
   if (m.ball.owner === p) {
+    // Skill move: spin past the marker toward your movement (or aim
+    // when standing still). Costs stamina; the ring shows it is live.
+    if (input.skillQueued && game.stamina >= SKILL.staminaCost) {
+      const dashAngle = (mv.x || mv.y) ? Math.atan2(mv.y, mv.x) : aimAngle;
+      if (m.skillMove(p, dashAngle)) {
+        game.stamina = clamp(game.stamina - SKILL.staminaCost, 0, 1);
+        audio.skill();
+        say(pick(COMMENTARY.skill, rng));
+        renderer.burst(sx(p.x), sy(p.y), ['#2ee6c8', '#ffd166', '#ffffff'], 18, 170);
+        showToast('Skill move!', 1.1);
+      }
+    }
     if (input.shotHeld) game.charge = clamp(game.charge + dt / 0.75, 0, 1);
     if (input.shotReleased && game.charge > 0.02) {
       const moving = Math.hypot(p.vx, p.vy) > 60;
-      // Long-range and full-power efforts wander more.
+      // Long-range and full-power efforts wander more — unless the
+      // release lands in the perfect zone, where the strike is true.
+      const perfect = game.charge >= PERFECT.lo && game.charge <= PERFECT.hi;
       const range = Math.hypot(WORLD.w - p.x, WORLD.h / 2 - p.y);
-      const spread = game.charge * 0.055 + (moving ? 0.03 : 0) + range / 9000;
+      let spread = game.charge * 0.055 + (moving ? 0.03 : 0) + range / 9000;
+      if (perfect) spread *= PERFECT.spreadScale;
       const err = spread * (rng() - 0.5) * 2;
-      m.shoot(p, aimAngle + err, 0.25 + game.charge * 0.75);
+      const power = clamp(0.25 + game.charge * 0.75 + (perfect ? PERFECT.powerBonus : 0), 0, 1);
+      m.shoot(p, aimAngle + err, power, perfect);
+      if (perfect) {
+        audio.perfect();
+        say(pick(COMMENTARY.perfect, rng));
+        renderer.burst(sx(p.x), sy(p.y), ['#2ee6c8', '#ffffff'], 22, 200);
+        showToast('Perfect strike!', 1.2);
+      }
       game.charge = 0;
     }
     if (input.passQueued) {
@@ -310,6 +334,13 @@ function handleEvents() {
     if (ev.type === 'wide') { audio.nearMiss(); say(pick(COMMENTARY.nearMiss, rng)); }
     if (ev.type === 'post') { audio.post(); audio.nearMiss(); say(pick(COMMENTARY.post, rng)); renderer.shake = 3; }
     if (ev.type === 'tackle') { audio.tackle(); say(pick(COMMENTARY.tackle, rng)); }
+    if (ev.type === 'skill') {
+      audio.skill();
+      renderer.dust(sx(ev.player.x), sy(ev.player.y), 8);
+      if (ev.player.team === 1) say('The ' + ev.player.name.split(' ')[1] + ' spins away from trouble!');
+    }
+    if (ev.type === 'skillBeat') { say(pick(COMMENTARY.skill, rng)); renderer.burst(sx(ev.player.x), sy(ev.player.y), ['#2ee6c8', '#ffffff'], 12, 140); }
+    if (ev.type === 'cutback') say(pick(COMMENTARY.cutback, rng));
     if (ev.type === 'save') {
       audio.swell(0.2, 1.6);
       say(pick(COMMENTARY.save, rng));
@@ -352,12 +383,14 @@ function endMatch() {
     stat(`${a} – ${b}`, 'Score'),
     stat(`${m.stats[0].shots} / ${m.stats[1].shots}`, 'Shots'),
     stat(`${m.stats[0].onTarget} / ${m.stats[1].onTarget}`, 'On target'),
+    stat(`${m.xg[0].toFixed(2)} / ${m.xg[1].toFixed(2)}`, 'Expected goals'),
     stat(`${m.possessionPct()}%`, 'Possession'),
     stat(m.stats[0].saves + m.stats[1].saves, 'Saves'),
     stat(m.stats[0].tackles, 'Your tackles'),
     stat(scorers || '—', 'Scorers'),
     stat(potm ? potm.name : '—', 'Player of the match'),
   ].join('');
+  renderShotMap(m);
   const next = $('btn-next');
   if (game.cupActive && won && game.cupRound < 2) {
     next.textContent = `Next: ${CUP_TEAMS[game.cupRound + 1].name}`;
@@ -376,6 +409,24 @@ function stat(value, label) {
   return `<div class="stat"><b>${value}</b><span>${label}</span></div>`;
 }
 
+// Shot map: every effort plotted where it was struck. Away shots are
+// mirrored so both teams attack the same way in the picture.
+function renderShotMap(m) {
+  if (!els.shotmap) return;
+  if (!m.shotLog || m.shotLog.length === 0) {
+    els.shotmap.innerHTML = '<div class="shot-empty">No shots — a cagey night</div>';
+    return;
+  }
+  els.shotmap.innerHTML = m.shotLog.map((s) => {
+    const x = s.team === 0 ? (s.x / WORLD.w) * 100 : 100 - (s.x / WORLD.w) * 100;
+    const y = (s.y / WORLD.h) * 100;
+    const size = 9 + s.xg * 22;
+    const cls = s.goal ? 'shot-dot goal' : s.team === 0 ? 'shot-dot home' : 'shot-dot away';
+    const label = `${s.team === 0 ? 'Starlight' : m.teams[1].name} shot, xG ${s.xg.toFixed(2)}${s.goal ? ', goal' : s.onTarget ? ', on target' : ''}`;
+    return `<span class="${cls}" title="${label}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${size.toFixed(0)}px;height:${size.toFixed(0)}px"></span>`;
+  }).join('');
+}
+
 function updateHud() {
   if (game.mode === 'shootout' && game.shootout) {
     const s = game.shootout;
@@ -391,6 +442,13 @@ function updateHud() {
   els.sbClock.textContent = m.goldenGoal ? 'GOLDEN' : m.clockText();
   els.stamina.style.width = `${Math.round(game.stamina * 100)}%`;
   els.power.style.width = `${Math.round(game.charge * 100)}%`;
+  if (els.momentum) els.momentum.style.width = `${Math.round(((m.momentum + 1) / 2) * 100)}%`;
+  if (els.skillState) {
+    const active = m.byId(m.activeId);
+    const ready = active && active.skillCd <= 0 && game.stamina >= SKILL.staminaCost;
+    els.skillState.textContent = ready ? 'ready' : 'recharging';
+    els.skillState.classList.toggle('cooling', !ready);
+  }
 }
 
 // ---- screenshot staging --------------------------------------------------
@@ -401,78 +459,143 @@ function stageShot(name) {
   game.toastT = 0;
   els.toast.classList.add('hidden');
   if (name === 'cover') {
-    // Title panel docked left so the attack unfolding on the right
-    // half of the pitch stays in view behind it.
-    els.title.style.left = '26px';
+    // Title panel docked left, narrower, so a crowded penalty-box
+    // attack fills the right two-thirds: striker mid skill-move,
+    // two markers closing, support arriving, keeper set.
+    els.title.style.left = '22px';
     els.title.style.transform = 'translateY(-50%)';
-    els.title.style.width = '560px';
+    els.title.style.width = '500px';
     m.phase = 'play';
     m.clock = 34;
+    m.teams[0].score = 1; m.teams[1].score = 0;
+    m.momentum = 0.45;
     const fw = m.players.find((p) => p.team === 0 && p.role === 'FW');
     const mf = m.players.find((p) => p.team === 0 && p.role === 'MF');
-    fw.x = WORLD.w * 0.68; fw.y = WORLD.h * 0.42; fw.face = 0.1;
-    mf.x = WORLD.w * 0.58; mf.y = WORLD.h * 0.60;
+    const dfHome = m.players.filter((p) => p.team === 0 && p.role === 'DF');
+    fw.x = WORLD.w * 0.74; fw.y = WORLD.h * 0.44; fw.face = 0.12;
+    fw.skillT = 0.4; fw.skillSpin = 2.1; fw.intent.sprint = true;
+    fw.vx = 190; fw.vy = 24;
+    mf.x = WORLD.w * 0.63; mf.y = WORLD.h * 0.66; mf.vx = 150; mf.vy = -40;
+    dfHome[0].x = WORLD.w * 0.55; dfHome[0].y = WORLD.h * 0.34;
+    dfHome[1].x = WORLD.w * 0.52; dfHome[1].y = WORLD.h * 0.74;
     m.giveBall(fw);
     m.activeId = fw.id;
     m.placeDribble(fw);
-    game.shotAim = { angle: 0.08, power: 0.35 };
+    game.shotAim = { angle: 0.1, power: 0.8 };
+    game.charge = 0.8;
     const df = m.players.filter((p) => p.team === 1 && p.role === 'DF');
-    df[0].x = WORLD.w * 0.78; df[0].y = WORLD.h * 0.38;
-    df[1].x = WORLD.w * 0.74; df[1].y = WORLD.h * 0.58;
+    df[0].x = WORLD.w * 0.805; df[0].y = WORLD.h * 0.40; df[0].vx = -120; df[0].vy = 30;
+    df[1].x = WORLD.w * 0.79; df[1].y = WORLD.h * 0.60; df[1].vx = -90; df[1].vy = -50;
+    const mfAway = m.players.find((p) => p.team === 1 && p.role === 'MF');
+    mfAway.x = WORLD.w * 0.68; mfAway.y = WORLD.h * 0.28; mfAway.vx = 80; mfAway.vy = 60;
+    const fwAway = m.players.find((p) => p.team === 1 && p.role === 'FW');
+    fwAway.x = WORLD.w * 0.58; fwAway.y = WORLD.h * 0.52;
     const gk = m.keeper(1);
-    gk.x = WORLD.w - 40; gk.y = WORLD.h * 0.47;
+    gk.x = WORLD.w - 44; gk.y = WORLD.h * 0.47;
+    const gkHome = m.keeper(0);
+    gkHome.x = 44; gkHome.y = WORLD.h * 0.5;
     els.title.classList.remove('hidden');
-    els.hudTop.classList.add('hidden');
-    els.hudBottom.classList.add('hidden');
+    els.hudTop.classList.remove('hidden');
+    els.hudBottom.classList.remove('hidden');
+    say('Reyes spins past his marker — the perfect zone is lit!');
     return;
   }
   if (name === 'play') {
+    // The strike itself: ball arrowing toward the top corner with a
+    // glowing trail, keeper at full stretch, striker in follow-through.
     m.phase = 'play';
     m.clock = 62;
     m.teams[0].score = 1; m.teams[1].score = 1;
+    m.momentum = 0.55;
     const fw = m.players.find((p) => p.team === 0 && p.role === 'FW');
     const mf = m.players.find((p) => p.team === 0 && p.role === 'MF');
-    fw.x = WORLD.w * 0.76; fw.y = WORLD.h * 0.44; fw.face = 0.15;
-    mf.x = WORLD.w * 0.62; mf.y = WORLD.h * 0.62;
-    m.giveBall(fw);
+    const dfHome = m.players.filter((p) => p.team === 0 && p.role === 'DF');
+    fw.x = WORLD.w * 0.78; fw.y = WORLD.h * 0.46; fw.face = 0.08;
+    fw.vx = 60; fw.vy = 6;
+    mf.x = WORLD.w * 0.66; mf.y = WORLD.h * 0.64; mf.vx = 170; mf.vy = -30; mf.intent.sprint = true;
+    dfHome[0].x = WORLD.w * 0.56; dfHome[0].y = WORLD.h * 0.32;
+    dfHome[1].x = WORLD.w * 0.54; dfHome[1].y = WORLD.h * 0.76;
     m.activeId = fw.id;
-    m.placeDribble(fw);
-    game.charge = 0.62;
-    game.shotAim = { angle: 0.12, power: 0.62 };
+    game.charge = 0;
+    // Ball mid-flight, trail seeded along its path.
+    m.ball.owner = null;
+    m.ball.x = WORLD.w * 0.905; m.ball.y = WORLD.h * 0.435;
+    m.ball.vx = 560; m.ball.vy = -26; m.ball.lift = 0.5; m.ball.spin = 2.2;
+    m.ball.trail = [];
+    for (let i = 0; i < 16; i++) {
+      const t = i / 16;
+      m.ball.trail.push({
+        x: WORLD.w * 0.795 + (WORLD.w * 0.905 - WORLD.w * 0.795) * t,
+        y: WORLD.h * 0.46 + (WORLD.h * 0.435 - WORLD.h * 0.46) * t,
+        lift: 0.5 * Math.sin(t * Math.PI * 0.7),
+      });
+    }
+    m.ball.lastTouch = fw;
+    m.shotLog.push({ team: 0, x: fw.x, y: fw.y, xg: 0.34, onTarget: true, goal: false, perfect: true });
+    m.xg = [0.86, 0.41];
     const df = m.players.filter((p) => p.team === 1 && p.role === 'DF');
-    df[0].x = WORLD.w * 0.83; df[0].y = WORLD.h * 0.40;
-    df[1].x = WORLD.w * 0.80; df[1].y = WORLD.h * 0.58;
+    df[0].x = WORLD.w * 0.845; df[0].y = WORLD.h * 0.40; df[0].stun = 0.3;
+    df[1].x = WORLD.w * 0.83; df[1].y = WORLD.h * 0.60; df[1].vx = -140; df[1].vy = -60;
+    const mfAway = m.players.find((p) => p.team === 1 && p.role === 'MF');
+    mfAway.x = WORLD.w * 0.70; mfAway.y = WORLD.h * 0.26;
+    const fwAway = m.players.find((p) => p.team === 1 && p.role === 'FW');
+    fwAway.x = WORLD.w * 0.60; fwAway.y = WORLD.h * 0.50;
     const gk = m.keeper(1);
-    gk.x = WORLD.w - 40; gk.y = WORLD.h * 0.48;
-    say('Reyes drives at the box — the crowd is on its feet!');
+    gk.x = WORLD.w - 52; gk.y = WORLD.h * 0.415; gk.diving = 0.3;
+    const gkHome = m.keeper(0);
+    gkHome.x = 46; gkHome.y = WORLD.h * 0.52;
+    renderer.burst(sx(fw.x), sy(fw.y), ['#2ee6c8', '#ffffff', '#ffd166'], 20, 190);
+    say('Perfect strike! Reyes lets fly — the keeper is at full stretch!');
     return;
   }
   if (name === 'goal') {
+    // Knee-slide celebration by the corner of the box: scorer front
+    // and centre, teammates sprinting in, ball nestling in the net.
     m.phase = 'goal';
     m.phaseT = 0.6;
     m.clock = 104;
     m.teams[0].score = 2; m.teams[1].score = 1;
+    m.momentum = 0.9;
     const fw = m.players.find((p) => p.team === 0 && p.role === 'FW');
-    fw.x = WORLD.w * 0.86; fw.y = WORLD.h * 0.47; fw.goals = 2;
-    m.ball.x = WORLD.w + 8; m.ball.y = WORLD.h * 0.47; m.ball.owner = null;
+    const mf = m.players.find((p) => p.team === 0 && p.role === 'MF');
+    const dfHome = m.players.filter((p) => p.team === 0 && p.role === 'DF');
+    fw.x = WORLD.w * 0.84; fw.y = WORLD.h * 0.55; fw.goals = 2; fw.face = 0.4;
+    mf.x = WORLD.w * 0.76; mf.y = WORLD.h * 0.66; mf.vx = 190; mf.vy = -50; mf.intent.sprint = true;
+    dfHome[0].x = WORLD.w * 0.66; dfHome[0].y = WORLD.h * 0.38; dfHome[0].vx = 160; dfHome[0].vy = 40;
+    dfHome[1].x = WORLD.w * 0.70; dfHome[1].y = WORLD.h * 0.74; dfHome[1].vx = 150; dfHome[1].vy = -30;
+    const df = m.players.filter((p) => p.team === 1 && p.role === 'DF');
+    df[0].x = WORLD.w * 0.88; df[0].y = WORLD.h * 0.38;
+    df[1].x = WORLD.w * 0.86; df[1].y = WORLD.h * 0.68;
+    const gk = m.keeper(1);
+    gk.x = WORLD.w - 38; gk.y = WORLD.h * 0.44; gk.diving = 0.2;
+    const gkHome = m.keeper(0);
+    gkHome.x = 48; gkHome.y = WORLD.h * 0.5;
+    m.ball.x = WORLD.w + 10; m.ball.y = WORLD.h * 0.455; m.ball.owner = null;
+    m.ball.trail = [];
+    for (let i = 0; i < 10; i++) {
+      const t = i / 10;
+      m.ball.trail.push({ x: WORLD.w * 0.93 + (WORLD.w + 10 - WORLD.w * 0.93) * t, y: WORLD.h * 0.47 - t * 10, lift: 0.25 * (1 - t) });
+    }
     m.ball.lastTouch = fw;
     m.lastScorerTeam = 0; m.lastScorer = fw;
     m.netBulge = { side: 1, t: 1 };
-    showBanner('GOAL!', '#9 Nova Reyes scores for Starlight!', 99);
+    showBanner('GOAL!', '#9 Nova Reyes scores for Starlight! Assist: Juno Park.', 99);
     say('It is in! Reyes buries it and the net bulges!');
-    renderer.burst(sx(WORLD.w), sy(WORLD.h / 2), ['#2ee6c8', '#ffb340', '#ff5d7a', '#ffffff'], 130, 420);
-    renderer.burst(VIEW.w / 2, 300, ['#2ee6c8', '#ffb340', '#ffffff'], 70, 320);
+    renderer.burst(sx(WORLD.w), sy(WORLD.h / 2), ['#2ee6c8', '#ffb340', '#ff5d7a', '#ffffff'], 150, 440);
+    renderer.burst(sx(fw.x), sy(fw.y) - 30, ['#ffd166', '#2ee6c8', '#ffffff'], 80, 340);
+    renderer.burst(VIEW.w / 2, 300, ['#2ee6c8', '#ffb340', '#ffffff'], 60, 300);
     return;
   }
   if (name === 'pens') {
-    // Shootout close-up: the keeper at full stretch, ball arrowing
-    // toward the top corner, aim reticle still glowing.
+    // Shootout close-up: ball already past the keeper's fingertips
+    // in the top corner, keeper stretched below it, shooter visible
+    // in follow-through at the spot. Ball and keeper never overlap.
     game.mode = 'shootout';
     game.match = null;
     game.shootout = {
       round: 3, turn: 'flight', score: [2, 2], taken: [3, 3],
-      keeperX: 0.82, diving: true, ballX: 0.72, ballY: 268, ballR: 10,
-      target: { x: 0.8, y: 0.18 }, dive: 0.85, t: 0.4,
+      keeperX: 0.55, diving: true, ballX: 0.88, ballY: 208, ballR: 10,
+      target: { x: 0.88, y: 0.1 }, dive: 0.85, t: 0.4, showShooter: true,
       message: 'Top corner — the keeper is beaten!',
       keeperKit: '#2f7fe0', history: [true, true, false, true, true, false],
     };

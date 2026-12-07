@@ -117,4 +117,16 @@ export class MatchAudio {
 
   click() { this.tone(660, 0.06, 'triangle', 0.12); }
   tackle() { this.tone(90, 0.1, 'square', 0.1, 60); }
+
+  // Skill move: a quick rising whoosh as the carrier spins past.
+  skill() {
+    this.tone(320, 0.22, 'sine', 0.12, 880);
+    this.swell(0.14, 0.9);
+  }
+
+  // Perfect strike: a bright two-note chime over the kick.
+  perfect() {
+    this.tone(880, 0.18, 'triangle', 0.14);
+    setTimeout(() => this.tone(1318, 0.24, 'triangle', 0.12), 70);
+  }
 }

@@ -123,7 +123,15 @@ export class Brain {
         p.intent.sprint = dist(p, owner) > 70;
         // Tackle on entering range, not on the think tick: a carrier
         // sprinting head-on crosses the tackle window in ~0.15 s.
+        // Jockey instead of lunging while the carrier is mid
+        // skill-move — the lunge only leaves the defender on the turf.
         const dOwner = dist(p, owner);
+        if (owner.skillT > 0) {
+          p.intent.x = owner.x + (this.ownGoalX(p.team) - owner.x) * 0.16;
+          p.intent.y = owner.y + (WORLD.h / 2 - owner.y) * 0.16;
+          p.intent.sprint = true;
+          return;
+        }
         if (dOwner > 62) p.contact = false;
         if (dOwner < 38 && !p.contact && p.tackleCd <= 0) {
           p.contact = true;
@@ -182,6 +190,28 @@ export class Brain {
     if (!think || m.phase !== 'play' || p.kickCd > 0) return;
 
     const skill = p.team === 1 ? m.difficulty : { shotErr: 0.10, pass: 0.7 };
+    // Skill move: a pressed carrier with a marker tight on him spins
+    // past instead of running into the tackle. Better sides try it
+    // more, and never twice in quick succession (world cooldown).
+    if (pressure && pressD < 58 && p.skillCd <= 0 && m.rng() < 0.35 + skill.pass * 0.3) {
+      const away = Math.atan2(p.y - pressure.y, p.x - pressure.x);
+      const dashAngle = away + (m.rng() < 0.5 ? 0.7 : -0.7) + p.dir * 0.25;
+      if (m.skillMove(p, dashAngle)) return;
+    }
+    // Cutback: a carrier who has reached the byline pulls the ball
+    // back to the penalty spot instead of shooting from no angle.
+    const byline = (gx - p.x) * p.dir < 90;
+    const wideAngle = Math.abs(p.y - gy) > 150;
+    if (byline && wideAngle) {
+      const spot = { x: gx - p.dir * 150, y: gy + (p.y < gy ? 30 : -30) };
+      const mates = m.players.filter((q) => q.team === p.team && q !== p && q.role !== 'GK');
+      const runner = mates.sort((a, b) => dist(a, spot) - dist(b, spot))[0];
+      if (runner && dist(runner, spot) < 210) {
+        m.pass(p, runner, true);
+        m.emit('cutback', { player: p, target: runner });
+        return;
+      }
+    }
     // Shoot when in range with a sight of goal. A carrier who has
     // beaten the keeper's line may also chip from closer in.
     const angleToGoal = Math.atan2(gy - p.y, gx - p.x);
@@ -201,7 +231,12 @@ export class Brain {
         const open = this.nearestOpponent(q) ? dist(q, this.nearestOpponent(q)) : 200;
         return { q, s: advance * 0.8 + open * 0.5 - Math.abs(q.y - p.y) * 0.15 };
       }).sort((a, b) => b.s - a.s);
-      if (scored[0] && scored[0].s > -40) m.pass(p, scored[0].q);
+      if (scored[0] && scored[0].s > -40) {
+        // Thread it through when the receiver is running beyond the
+        // ball, play it to feet when he is coming short.
+        const through = (scored[0].q.x - p.x) * p.dir > 90 && Math.hypot(scored[0].q.vx, scored[0].q.vy) > 60;
+        m.pass(p, scored[0].q, through);
+      }
     }
   }
 
