@@ -32,6 +32,8 @@ charge your shots and beat diving keepers, or settle it from the spot.
   fast but wanders, and shots lift as they charge.
 - **Pass** with **E** or right-click: the ball leads the teammate
   nearest your aim, and forwards curve runs in behind for you.
+  Hold **Shift** while passing to thread a through pass into the
+  runner's path; goals credit the assist in the celebration banner.
 - **Sprint** with **Shift** while stamina lasts. **Tackle** with
   **F** — a clean poke steals the ball, a late slide gives away a
   free kick. **P** pauses, **H** shows help, **M** mutes.
@@ -39,7 +41,8 @@ charge your shots and beat diving keepers, or settle it from the spot.
   your chosen length, kick-offs after goals, throw-ins, corners,
   goal kicks, free kicks, saves, woodwork and a golden-goal decider
   when the scores are level at full time. Full-time stats cover
-  shots, on-target efforts, possession, saves, tackles and scorers.
+  shots, on-target efforts, possession, saves, tackles, scorers
+  and the player of the match.
 
 ## The simulation
 
@@ -86,5 +89,5 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 - `game/src/audio.js` — synthesized match-day sound.
 - `game/src/main.js` — game flow: title, matches, cup, shootout,
   events, banners and screenshot staging.
-- `screenshots/` — four real renders of the game (title over the
-  kick-off, a charged attack, a goal celebration, the cup result).
+- `screenshots/` — four real renders of the game (title over a live
+  attack, a charged shot, a goal celebration, a shootout dive).

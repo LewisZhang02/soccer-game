@@ -7,3 +7,6 @@ submit-out.txt
 .shots-tmp/
 node_modules/
 tools-shots/
+transcripts.tar.gz
+prompt.txt
+SUBMIT-BRIEF.md
